@@ -44,8 +44,12 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   found the runner's own x86_64 MinGW gcc and built x86_64 libraries into
   the aarch64 prefix, which the linker rejected as "machine type x64
   conflicts with arm64" and ffmpeg reported as Opus missing. Both are given
-  the shell's own toolchain now, its C++ compiler and linker included, which
-  libvpx builds and links its webm_io and libyuv parts with.
+  the shell's own toolchain now, each as its own build system means it:
+  libvpx links its webm_io and libyuv parts through the C++ compiler and is
+  given it, while Opus is autotools, where a compiler driver put in `ld`'s
+  place is probed as one and libtool then makes no `libopus.a` at all. Each
+  library's archive is checked for where it is built, so one that isn't made
+  is reported there rather than as a library ffmpeg can't find.
 - The zlib licence in the notices is read from the shell's own tree, and
   names the package that shell installs. It was found through `command -v
   gcc`, which on Windows on ARM is the runner's MinGW rather than MSYS2's,

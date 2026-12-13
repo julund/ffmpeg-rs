@@ -230,13 +230,21 @@ fetch() {
 # library and install it into the aarch64 prefix, where it isn't found by
 # pkg-config so much as rejected by the linker — "machine type x64 conflicts
 # with arm64". Named here, both use the toolchain the shell is for.
-# The C++ compiler and the linker are named with them: libvpx builds its
-# webm_io and libyuv parts as C++ and links through that compiler, so naming
-# the C one alone had clang compile an aarch64 object and g++ refuse it,
-# "file format not recognized".
-LIBS_ENV=()
+# The two take LD to mean different things, so they're told separately.
+# libvpx links through the C++ compiler, as it builds its webm_io and libyuv
+# parts as C++, and LD there is that driver: naming only the C compiler had
+# clang make an aarch64 object and g++ refuse it, "file format not
+# recognized". Opus is autotools, where LD is ld itself and a driver in its
+# place is probed as one — libtool decided it wasn't GNU ld and quietly made
+# no libopus.a at all, leaving the headers and opus.pc behind for ffmpeg to
+# fail on with "unable to find library -lopus". Autotools works the linker
+# out from the compiler, so it isn't given one.
+OPUS_ENV=()
+VPX_ENV=()
 if [ "$OS-$ARCH" = windows-aarch64 ]; then
-	LIBS_ENV=(CC=clang CXX=clang++ LD=clang++
+	OPUS_ENV=(CC=clang CXX=clang++
+		AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip)
+	VPX_ENV=(CC=clang CXX=clang++ LD=clang++
 		AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip)
 fi
 
@@ -244,12 +252,16 @@ if [ ! -f "$LIBS/.done" ]; then
 	rm -rf "$LIBS"
 	fetch "$OPUS_URL" "$OPUS_SHA256" "$LIBS/build/opus"
 	(cd "$LIBS/build/opus" &&
-		env ${LIBS_ENV[@]+"${LIBS_ENV[@]}"} ./configure --prefix="$LIBS" "${OPUS_OPTIONS[@]}" &&
+		env ${OPUS_ENV[@]+"${OPUS_ENV[@]}"} ./configure --prefix="$LIBS" "${OPUS_OPTIONS[@]}" &&
 		make -j"$JOBS" && make install)
+	# libtool has been known to decide it can't make one and say so only
+	# here, where the next library's configure would blame pkg-config.
+	test -f "$LIBS/lib/libopus.a"
 	fetch "$VPX_URL" "$VPX_SHA256" "$LIBS/build/libvpx"
 	(cd "$LIBS/build/libvpx" &&
-		env ${LIBS_ENV[@]+"${LIBS_ENV[@]}"} ./configure --prefix="$LIBS" "${VPX_OPTIONS[@]}" &&
+		env ${VPX_ENV[@]+"${VPX_ENV[@]}"} ./configure --prefix="$LIBS" "${VPX_OPTIONS[@]}" &&
 		make -j"$JOBS" && make install)
+	test -f "$LIBS/lib/libvpx.a"
 	touch "$LIBS/.done"
 fi
 
