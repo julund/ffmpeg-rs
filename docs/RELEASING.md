@@ -66,6 +66,9 @@ holds three files at its root: the program (`ffmpeg-rs`, `.exe` on Windows),
 Beside the archives is `ffmpeg-rs-<version>-SHA256SUMS.txt`, the sha256 of
 each, so a download can be checked before it's unpacked.
 
+The release description contains only a `Full Changelog` comparison link from
+the previous published tag to this one.
+
 Releases are immutable, so a program that runs ffmpeg-rs pins the version
 alone; every asset name follows from it.
 

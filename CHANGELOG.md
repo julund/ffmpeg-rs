@@ -6,6 +6,16 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Native Windows ARM64 builds and release archives, made with MSYS2's
+  CLANGARM64 toolchain beside Windows x86_64.
+
+### Changed
+
+- Release descriptions contain only a `Full Changelog` comparison link from
+  the previous published tag to the new one.
+
 ## [9.1.0] - 2026-12-13
 
 ### Added

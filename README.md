@@ -44,12 +44,20 @@ ffmpeg is built static with `--disable-everything` and only what the groups name
 
 `./build.sh` builds for the machine it runs on — Windows, macOS or Linux, on x86_64 or aarch64 — and never for another: what one toolchain and C runtime built can't be linked by another's. Rust must be on the PATH, with the target for that machine (`rustup target add`, where it isn't the one rustup installed).
 
-On **Windows**, in [MSYS2](https://www.msys2.org)'s UCRT64 shell, whose gcc links the program against the Universal C Runtime:
+On **Windows x86_64**, in [MSYS2](https://www.msys2.org)'s UCRT64 shell, whose gcc links the program against the Universal C Runtime:
 
 ```
 pacman -S --needed make diffutils git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-nasm \
   mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-zlib
 rustup target add x86_64-pc-windows-gnu
+```
+
+On **Windows ARM64**, use MSYS2's CLANGARM64 shell instead:
+
+```
+pacman -S --needed make diffutils git mingw-w64-clang-aarch64-toolchain \
+  mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-zlib
+rustup target add aarch64-pc-windows-gnullvm
 ```
 
 On **macOS**, with the Command Line Tools (`xcode-select --install`) and:

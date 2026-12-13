@@ -9,10 +9,8 @@
 #
 # It builds for the machine it runs on — Windows, macOS or Linux, on x86_64
 # or aarch64 — and never for another. On Windows it runs in MSYS2's UCRT64
-# shell (or bash -l with MSYSTEM set to UCRT64), with the packages README.md
-# names: its gcc links the program against Windows' Universal C Runtime, as
-# MSYS2 builds everything now, not the old msvcrt.dll its deprecated MINGW64
-# has.
+# shell on x86_64 or CLANGARM64 shell on aarch64, with the packages README.md
+# names. Both link the program against Windows' Universal C Runtime.
 #
 # What it builds of ffmpeg is kept under target/ffmpeg/, by what went into it
 # and for which platform, and made again only when that changes. It prints
@@ -51,7 +49,7 @@ done
 # always the machine's own, as what one toolchain and C runtime built can't be
 # linked by another's; nothing here cross-builds.
 case "${MSYSTEM:-}" in
-UCRT64) OS=windows ;;
+UCRT64 | CLANGARM64) OS=windows ;;
 "")
 	case "$(uname -s)" in
 	Darwin) OS=macos ;;
@@ -63,7 +61,7 @@ UCRT64) OS=windows ;;
 	esac
 	;;
 *)
-	echo "On Windows, run it in MSYS2's UCRT64 shell." >&2
+	echo "On Windows, run it in MSYS2's UCRT64 or CLANGARM64 shell." >&2
 	exit 2
 	;;
 esac
@@ -77,6 +75,7 @@ arm64 | aarch64) ARCH=aarch64 ;;
 esac
 case $OS-$ARCH in
 windows-x86_64) TARGET=x86_64-pc-windows-gnu ;;
+windows-aarch64) TARGET=aarch64-pc-windows-gnullvm ;;
 macos-x86_64) TARGET=x86_64-apple-darwin ;;
 macos-aarch64) TARGET=aarch64-apple-darwin ;;
 linux-x86_64) TARGET=x86_64-unknown-linux-gnu ;;
@@ -136,7 +135,10 @@ VPX_OPTIONS=(--enable-static --disable-shared
 	--enable-vp9 --disable-vp8)
 # libvpx guesses its target from the shell it's configured in, which under
 # MSYS2 isn't the one it builds for; elsewhere its guess is the machine.
-if [ "$OS" = windows ]; then VPX_OPTIONS+=(--target=x86_64-win64-gcc); fi
+case $OS-$ARCH in
+windows-x86_64) VPX_OPTIONS+=(--target=x86_64-win64-gcc) ;;
+windows-aarch64) VPX_OPTIONS+=(--target=arm64-win64-gcc) ;;
+esac
 FFMPEG_OPTIONS=(--enable-static --disable-shared --pkg-config-flags=--static
 	--disable-programs --disable-doc --disable-network
 	--disable-autodetect --disable-everything --disable-avdevice
@@ -220,14 +222,25 @@ if [ "$OS" = windows ]; then
 	export PKG_CONFIG_ALLOW_CROSS=1
 	# MinGW's compiler, not MSVC's, which the cc crate would otherwise take
 	# where Visual Studio is installed; and MinGW's libclang for the bindings.
-	export CC_x86_64_pc_windows_gnu=gcc AR_x86_64_pc_windows_gnu=ar
-	LIBCLANG_PATH=$(cygpath -m "$(dirname "$(command -v gcc)")")
+	case $ARCH in
+	x86_64)
+		export CC_x86_64_pc_windows_gnu=gcc AR_x86_64_pc_windows_gnu=ar
+		CC_FOR_BINDGEN=gcc
+		;;
+	aarch64)
+		export CC_aarch64_pc_windows_gnullvm=clang AR_aarch64_pc_windows_gnullvm=llvm-ar
+		CC_FOR_BINDGEN=clang
+		;;
+	esac
+	LIBCLANG_PATH=$(cygpath -m "$(dirname "$(command -v "$CC_FOR_BINDGEN")")")
 	export LIBCLANG_PATH
 	# Windows' headers, which ffmpeg's for Direct3D bring in, bring in clang's
 	# x86 intrinsics through MinGW's intrin.h, among them AMX's tile type, packed
 	# and aligned as Rust can't have it. ffmpeg's API has none of them, so their
 	# headers are taken as read.
-	export BINDGEN_EXTRA_CLANG_ARGS="-D__IMMINTRIN_H -D__X86INTRIN_H"
+	if [ "$ARCH" = x86_64 ]; then
+		export BINDGEN_EXTRA_CLANG_ARGS="-D__IMMINTRIN_H -D__X86INTRIN_H"
+	fi
 fi
 cargo build --release --locked --target "$TARGET"
 # Where cargo puts what it builds, which a configuration may have elsewhere.

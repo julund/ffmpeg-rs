@@ -46,7 +46,8 @@ whose version doesn't begin with the ffmpeg the build pins.
 
 Check the release holds what `docs/RELEASING.md` describes: an archive per
 platform, the sums beside them, and the free build alone — no codec under
-patent is ever given out.
+patent is ever given out. Its description is only the `Full Changelog` link
+from the previous published tag to this one.
 
 A release that went wrong isn't re-tagged: fix it on `main` and release the
 next revision.
