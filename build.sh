@@ -309,9 +309,20 @@ if [ "$OS" = windows ]; then
 	# x86 intrinsics through MinGW's intrin.h, among them AMX's tile type, packed
 	# and aligned as Rust can't have it. ffmpeg's API has none of them, so their
 	# headers are taken as read.
-	if [ "$ARCH" = x86_64 ]; then
+	case $ARCH in
+	x86_64)
 		export BINDGEN_EXTRA_CLANG_ARGS="-D__IMMINTRIN_H -D__X86INTRIN_H"
-	fi
+		;;
+	aarch64)
+		# bindgen gives clang the Rust target triple to parse, and clang
+		# can't read gnullvm as an environment: "version 'llvm' in target
+		# triple 'aarch64-pc-windows-gnullvm' is invalid". It falls back to
+		# a default that isn't this machine's and then can't find its own
+		# stdint.h. The compiler is asked what it is rather than told, so
+		# this can't drift from the toolchain the shell has.
+		export BINDGEN_EXTRA_CLANG_ARGS="--target=$(clang -dumpmachine)"
+		;;
+	esac
 fi
 cargo build --release --locked --target "$TARGET"
 # Where cargo puts what it builds, which a configuration may have elsewhere.

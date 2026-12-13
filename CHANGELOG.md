@@ -54,6 +54,11 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   names the package that shell installs. It was found through `command -v
   gcc`, which on Windows on ARM is the runner's MinGW rather than MSYS2's,
   and the package was named as x86_64's whichever shell built it.
+- The bindings are generated for aarch64 on Windows on ARM. bindgen gives
+  clang the Rust target triple to parse and clang can't read `gnullvm` as an
+  environment, so it fell back to a target that wasn't this machine's and
+  then couldn't find its own `stdint.h`. It is given the triple its own
+  clang reports instead.
 - ffmpeg assembles its aarch64 sources with clang on Windows on ARM. It
   found its C compiler and its sources on its own, but assembled them with
   the x86 `as` that MSYS2 leaves on the PATH, so the build failed on
