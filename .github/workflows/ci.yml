@@ -159,6 +159,26 @@ jobs:
       - if: runner.os != 'Windows'
         run: ./build.sh --with=${{ matrix.with }} --test
         shell: bash
+      # What a failed build knew, which its own logs say and the job log
+      # doesn't: each configure writes why it decided what it did, and the
+      # .pc files say what pkg-config was actually given. A build for a
+      # platform there's no machine for here is diagnosed from these rather
+      # than from guesses tried one CI run at a time. Warn, don't fail, on
+      # finding none: a build that fell over before configure has no logs,
+      # and that mustn't bury the real error.
+      - if: failure()
+        name: The build's own logs
+        uses: actions/upload-artifact@v7
+        with:
+          name: config-logs-${{ matrix.platform }}-${{ matrix.with == '' && 'free' || 'every-group' }}
+          path: |
+            target/ffmpeg/*/ffmpeg-*/build/ffmpeg/ffbuild/config.log
+            target/ffmpeg/*/libs-*/build/opus/config.log
+            target/ffmpeg/*/libs-*/build/libvpx/config.log
+            target/ffmpeg/*/libs-*/lib/pkgconfig/*.pc
+            target/ffmpeg/*/ffmpeg-*/lib/pkgconfig/*.pc
+          if-no-files-found: warn
+          retention-days: 14
       # What this build actually has, from ffmpeg's own registry, read on the
       # machine that built it: every runner here is native, so each platform
       # answers for itself. The free group only, as that's what's released
