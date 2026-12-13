@@ -10,7 +10,8 @@
 # It builds for the machine it runs on — Windows, macOS or Linux, on x86_64
 # or aarch64 — and never for another. On Windows it runs in MSYS2's UCRT64
 # shell on x86_64 or CLANGARM64 shell on aarch64, with the packages README.md
-# names. Both link the program against Windows' Universal C Runtime.
+# names; the shell is what says which, as MSYS2 itself only runs as x86_64.
+# Both link the program against Windows' Universal C Runtime.
 #
 # What it builds of ffmpeg is kept under target/ffmpeg/, by what went into it
 # and for which platform, and made again only when that changes. It prints
@@ -45,11 +46,24 @@ for argument in "$@"; do
 	esac
 done
 
-# The platform: windows under MSYS2's UCRT64, else what the kernel says. It's
-# always the machine's own, as what one toolchain and C runtime built can't be
-# linked by another's; nothing here cross-builds.
+# The platform: windows under MSYS2's UCRT64 or CLANGARM64, else what the
+# kernel says. It's always the machine's own, as what one toolchain and C
+# runtime built can't be linked by another's; nothing here cross-builds.
+#
+# On Windows the shell says which architecture, not `uname -m`: MSYS2's
+# runtime is built for x86_64 alone, so on Windows on ARM it runs emulated
+# and `uname -m` says x86_64 in the CLANGARM64 shell as much as in UCRT64.
+# The shell is the toolchain — CLANGARM64 builds aarch64 — and the machine
+# under the emulated shell is the aarch64 one the program is for, so this
+# stays the machine's own build. Reading `uname -m` here instead had
+# CLANGARM64 build for x86_64, down to libvpx configuring x86 assembly.
 case "${MSYSTEM:-}" in
-UCRT64 | CLANGARM64) OS=windows ;;
+UCRT64)
+	OS=windows ARCH=x86_64
+	;;
+CLANGARM64)
+	OS=windows ARCH=aarch64
+	;;
 "")
 	case "$(uname -s)" in
 	Darwin) OS=macos ;;
@@ -59,17 +73,17 @@ UCRT64 | CLANGARM64) OS=windows ;;
 		exit 2
 		;;
 	esac
+	case "$(uname -m)" in
+	x86_64 | amd64) ARCH=x86_64 ;;
+	arm64 | aarch64) ARCH=aarch64 ;;
+	*)
+		echo "No build for $(uname -m)." >&2
+		exit 2
+		;;
+	esac
 	;;
 *)
 	echo "On Windows, run it in MSYS2's UCRT64 or CLANGARM64 shell." >&2
-	exit 2
-	;;
-esac
-case "$(uname -m)" in
-x86_64 | amd64) ARCH=x86_64 ;;
-arm64 | aarch64) ARCH=aarch64 ;;
-*)
-	echo "No build for $(uname -m)." >&2
 	exit 2
 	;;
 esac

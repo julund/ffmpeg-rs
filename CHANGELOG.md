@@ -16,6 +16,14 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   ffmpeg's own registry in the build itself, rendered by
   `scripts/caps_report.py` and deployed to GitHub Pages on a release tag.
 
+### Fixed
+
+- `build.sh` builds for aarch64 in MSYS2's CLANGARM64 shell. It read
+  `uname -m`, but MSYS2's runtime is x86_64 only and so runs emulated on
+  Windows on ARM, reporting `x86_64` in either shell; the Windows ARM64
+  build came out as an x86_64 one, down to libvpx configuring x86 assembly
+  and then failing for want of nasm. The shell says which architecture now.
+
 ### Changed
 
 - Release descriptions contain only a `Full Changelog` comparison link from

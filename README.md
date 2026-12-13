@@ -53,7 +53,7 @@ pacman -S --needed make diffutils git mingw-w64-ucrt-x86_64-toolchain mingw-w64-
 rustup target add x86_64-pc-windows-gnu
 ```
 
-On **Windows ARM64**, use MSYS2's CLANGARM64 shell instead:
+On **Windows ARM64**, use MSYS2's CLANGARM64 shell instead. The shell is what decides: MSYS2's own runtime is x86_64 only, so it runs emulated on Windows on ARM and reports `x86_64` either way — `build.sh` goes by the shell, and UCRT64 there builds an x86_64 program.
 
 ```
 pacman -S --needed make diffutils git mingw-w64-clang-aarch64-toolchain \
