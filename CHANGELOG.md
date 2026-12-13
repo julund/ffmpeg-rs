@@ -6,6 +6,8 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [9.1.1] - 2026-12-13
+
 ### Added
 
 - Native Windows ARM64 builds and release archives, made with MSYS2's
