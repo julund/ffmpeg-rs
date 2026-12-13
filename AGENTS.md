@@ -34,10 +34,11 @@ not reads the file and follows it.
 - **The pins are the build.** ffmpeg, libvpx and Opus come from the URLs and
   sha256 sums in `build.sh`, never from the machine. Change a version and
   its sum together.
-- **One program, every platform.** The program is built for Windows, macOS
-  and Linux, on x86_64 and aarch64. Platform code is behind `cfg`, in
-  `src/system.rs` alone, and a platform without it loses a feature rather
-  than the build.
+- **One program, every platform.** The program is built for Windows and
+  Linux on x86_64 and aarch64, and for macOS on aarch64; Apple dropped
+  x86_64, so no Intel Mac is built on or released from here. Platform code
+  is behind `cfg`, in `src/system.rs` alone, and a platform without it loses
+  a feature rather than the build.
 - **Say what the build has.** `caps` and `--version` are read from ffmpeg's
   own registry, so they can't claim what a build wasn't built with. Anything
   new a build may or may not have is said there too.

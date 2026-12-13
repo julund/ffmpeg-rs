@@ -16,6 +16,16 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   ffmpeg's own registry in the build itself, rendered by
   `scripts/caps_report.py` and deployed to GitHub Pages on a release tag.
 
+### Removed
+
+- The `macos-x86_64` build and release archive. Apple sold its last Intel
+  Mac in 2023 and macOS 27 dropped the architecture, Homebrew no longer
+  builds bottles for it, and GitHub retires its Intel macOS runners in 2027.
+  A program that derives asset names from the version will no longer find
+  `ffmpeg-rs-<version>-macos-x86_64.tar.gz`. `build.sh` still builds on an
+  Intel Mac, as it builds for the machine it runs on; nothing here does.
+  macOS no longer installs nasm either, which was libvpx's x86 assembler.
+
 ### Fixed
 
 - `build.sh` builds for aarch64 in MSYS2's CLANGARM64 shell. It read

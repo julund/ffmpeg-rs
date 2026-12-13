@@ -70,10 +70,21 @@ per platform, named
 ffmpeg-rs-<version>-<os>-<arch>.<ext>
 ```
 
-with `os` one of `linux`, `macos` or `windows`, `arch` one of `x86_64` or
-`aarch64`, and `ext` `zip` on Windows and `tar.gz` elsewhere. Each archive
-holds three files at its root: the program (`ffmpeg-rs`, `.exe` on Windows),
-`NOTICES.txt` with the licences of everything built into it, and `LICENSE`.
+with `ext` `zip` on Windows and `tar.gz` elsewhere, for these platforms:
+
+```text
+linux-x86_64  linux-aarch64  macos-aarch64  windows-x86_64  windows-aarch64
+```
+
+Each archive holds three files at its root: the program (`ffmpeg-rs`, `.exe`
+on Windows), `NOTICES.txt` with the licences of everything built into it, and
+`LICENSE`.
+
+There is no `macos-x86_64`: Apple sold its last Intel Mac in 2023 and macOS
+27 dropped the architecture, Homebrew no longer builds bottles for it, and
+GitHub retires its Intel macOS runners in 2027. `build.sh` still builds on
+an Intel Mac — it builds for the machine it runs on — but no such machine is
+built on or released from here.
 
 Beside the archives is `ffmpeg-rs-<version>-SHA256SUMS.txt`, the sha256 of
 each, so a download can be checked before it's unpacked.

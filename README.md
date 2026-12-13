@@ -64,7 +64,7 @@ rustup target add aarch64-pc-windows-gnullvm
 On **macOS**, with the Command Line Tools (`xcode-select --install`) and:
 
 ```
-brew install nasm pkgconf
+brew install pkgconf
 ```
 
 On **Linux** (Debian and Ubuntu; the same packages by their own names elsewhere):

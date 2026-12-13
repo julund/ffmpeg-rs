@@ -119,11 +119,6 @@ jobs:
             target: aarch64-apple-darwin
             group: free
             with: ""
-          - platform: macos-x86_64
-            runner: macos-15-intel
-            target: x86_64-apple-darwin
-            group: free
-            with: ""
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -137,11 +132,13 @@ jobs:
           # Cargo, from the step before, on the PATH as Windows has it.
           path-type: inherit
           install: make diffutils git ${{ matrix.packages }}
-      # What the other two need beyond what a runner has: nasm for libvpx's
-      # assembly, pkg-config for ffmpeg's own libraries, libclang for the
-      # bindings, and the system's zlib, the one thing not built here.
+      # What the other two need beyond what a runner has: pkg-config for
+      # ffmpeg's own libraries, nasm for libvpx's x86 assembly, and on Linux
+      # libclang for the bindings and the system's zlib, the one thing not
+      # built here. The Mac is arm64 alone, which has no x86 assembly to
+      # put through nasm.
       - if: runner.os == 'macOS'
-        run: brew install nasm pkgconf
+        run: brew install pkgconf
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
