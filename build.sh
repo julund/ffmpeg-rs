@@ -266,12 +266,16 @@ crates() {
 		while IFS='|' read -r crate licence; do
 			local name=${crate% v*} version=${crate##* v}
 			[ "$name" = ffmpeg-rs ] && continue
-			local dir files=()
+			local dir files=() found=""
 			dir=$(ls -d "$registry"/*/"$name-$version" 2> /dev/null | head -1)
 			for file in "$dir"/LICENSE* "$dir"/license* "$dir"/COPYING*; do
-				[ -f "$file" ] && files+=("$file")
+				if [ -f "$file" ]; then files+=("$file"); found=1; fi
 			done
-			section "The Rust crate $name $version: ${licence:-as its source says}" "${files[@]}"
+			if [ -n "$found" ]; then
+				section "The Rust crate $name $version: ${licence:-as its source says}" "${files[@]}"
+			else
+				section "The Rust crate $name $version: ${licence:-as its source says}"
+			fi
 		done
 }
 {

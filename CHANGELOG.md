@@ -55,8 +55,8 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   accepts FFmpeg pins with or without a patch component, so GitHub can validate
   and start the release workflow.
 - `build.sh` is executable after checkout on macOS and Linux.
-- A free build with no `--with` groups works with macOS's Bash 3.2 under
-  strict unset-variable checking.
+- A free build with no `--with` groups, and notices for a crate with no licence
+  file, work with macOS's Bash 3.2 under strict unset-variable checking.
 - `build.sh` finds the crate registry for the notices from where `cargo`
   itself is, instead of from `USERPROFILE`, which a shell may not set: the
   notices step ended the build where it wasn't.
