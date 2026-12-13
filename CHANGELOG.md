@@ -54,6 +54,7 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 - CI uses each platform's literal shell when building the release matrix and
   accepts FFmpeg pins with or without a patch component, so GitHub can validate
   and start the release workflow.
+- `build.sh` is executable after checkout on macOS and Linux.
 - `build.sh` finds the crate registry for the notices from where `cargo`
   itself is, instead of from `USERPROFILE`, which a shell may not set: the
   notices step ended the build where it wasn't.
