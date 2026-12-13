@@ -167,6 +167,17 @@ macos)
 	FFMPEG_OPTIONS+=(--enable-videotoolbox)
 	;;
 esac
+# The toolchain ffmpeg builds with on Windows on ARM. Its C compiler is
+# found on its own, and it picks its aarch64 sources correctly, but it
+# assembles them with whatever `as` is on the PATH — and MSYS2's own, an
+# x86 one, is the only `as` the CLANGARM64 toolchain leaves there, so
+# aarch64 assembly came out as "no such instruction: ldp". clang assembles
+# for the architecture it targets, and llvm's binutils go with it, the same
+# tools the cargo build below is told to use.
+if [ "$OS-$ARCH" = windows-aarch64 ]; then
+	FFMPEG_OPTIONS+=(--arch=aarch64 --cc=clang --as=clang
+		--ar=llvm-ar --nm=llvm-nm --ranlib=llvm-ranlib --strip=llvm-strip)
+fi
 FFMPEG_OPTIONS+=("${ENABLE[@]}")
 
 # Where each is built and installed, by what went into it and into those

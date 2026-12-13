@@ -23,6 +23,11 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   Windows on ARM, reporting `x86_64` in either shell; the Windows ARM64
   build came out as an x86_64 one, down to libvpx configuring x86 assembly
   and then failing for want of nasm. The shell says which architecture now.
+- ffmpeg assembles its aarch64 sources with clang on Windows on ARM. It
+  found its C compiler and its sources on its own, but assembled them with
+  the x86 `as` that MSYS2 leaves on the PATH, so the build failed on
+  aarch64 instructions it called unknown. It is told the architecture and
+  the toolchain now, llvm's binutils with it.
 
 ### Changed
 
