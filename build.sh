@@ -24,9 +24,9 @@ cd "$(dirname "$0")"
 ROOT=$PWD
 
 # The sources, each a URL and the sha256 of what's there.
-FFMPEG_VERSION=9.0.2
+FFMPEG_VERSION=9.1
 FFMPEG_URL=https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz
-FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 VPX_VERSION=1.17.0
 VPX_URL=https://github.com/webmproject/libvpx/archive/refs/tags/v$VPX_VERSION.tar.gz
 VPX_SHA256=1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a

@@ -6,6 +6,8 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [9.1.0] - 2026-12-13
+
 ### Added
 
 - Builds for macOS and Linux, on x86_64 and aarch64, beside the Windows one.
@@ -25,6 +27,7 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- Updated the built-in FFmpeg from 9.0.2 to 9.1.
 - `codecs.conf` has a group per platform, `free-windows`, `free-macos` and
   `free-linux`, built beside `free` for the platform being built for. The
   machine's own H.264 encoder lives there, so no build is enabled with
