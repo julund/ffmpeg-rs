@@ -230,9 +230,14 @@ fetch() {
 # library and install it into the aarch64 prefix, where it isn't found by
 # pkg-config so much as rejected by the linker — "machine type x64 conflicts
 # with arm64". Named here, both use the toolchain the shell is for.
+# The C++ compiler and the linker are named with them: libvpx builds its
+# webm_io and libyuv parts as C++ and links through that compiler, so naming
+# the C one alone had clang compile an aarch64 object and g++ refuse it,
+# "file format not recognized".
 LIBS_ENV=()
 if [ "$OS-$ARCH" = windows-aarch64 ]; then
-	LIBS_ENV=(CC=clang AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip)
+	LIBS_ENV=(CC=clang CXX=clang++ LD=clang++
+		AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip)
 fi
 
 if [ ! -f "$LIBS/.done" ]; then
