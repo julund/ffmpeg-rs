@@ -33,7 +33,8 @@ jobs:
           ffmpeg=$(sed -n 's/^FFMPEG_VERSION=//p' build.sh | head -1)
           # A pre-release suffix (9.0.0-rc.1) is no part of the numbers.
           core=${crate%%-*}
-          if [ "${core%.*}" != "${ffmpeg%.*}" ]; then
+          ffmpeg_series=$(printf '%s\n' "$ffmpeg" | cut -d. -f1,2)
+          if [ "${core%.*}" != "$ffmpeg_series" ]; then
             echo "::error::Cargo.toml says $crate, but build.sh pins ffmpeg $ffmpeg: the version's first two parts are ffmpeg's"
             exit 1
           fi
