@@ -1,5 +1,6 @@
-# Builds and tests the program with the free group alone and with every
-# group, so that neither rots while the other is the one used. A tag v*
+# Builds and tests the program on every platform it's released for, with the
+# free group alone, and beside that with every group on two of them, so that
+# neither build rots while the other is the one used. A tag v*
 # releases the free build alone, one archive per platform with its notices
 # in it: no build with a codec under patent is given out. The tag builds
 # nothing of its own: it releases what main's run of the same commit built
@@ -46,28 +47,72 @@ jobs:
             echo "tag $GITHUB_REF_NAME <-> Cargo.toml $crate: OK"
           fi
 
+  # build.sh builds for the machine it runs on and never for another, so
+  # there's a runner per platform: `platform` is <os>-<arch>, as a release
+  # names it, and it names the artifact a tag packs.
+  #
+  # The free group is built on every platform, as that's what's released.
+  # Every group is built beside it on the two platforms that are cheap to
+  # run, so neither build rots while the other is the one used; a codec
+  # under patent is in no release, so nothing of it is uploaded.
   build:
     needs: version
     if: github.ref_type != 'tag'
-    name: build (${{ matrix.name }})
-    runs-on: windows-latest
+    name: ${{ matrix.platform }} (${{ matrix.group }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: free
+          - platform: windows-x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-gnu
+            shell: msys2 {0}
+            group: free
             with: ""
-          - name: every group
+          - platform: windows-x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-gnu
+            shell: msys2 {0}
+            group: every group
             with: h264,hevc,vc1,aac-encoder
-    defaults:
-      run:
-        shell: msys2 {0}
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            shell: bash
+            group: free
+            with: ""
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            shell: bash
+            group: every group
+            with: h264,hevc,vc1,aac-encoder
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            shell: bash
+            group: free
+            with: ""
+          - platform: macos-aarch64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            shell: bash
+            group: free
+            with: ""
+          - platform: macos-x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            shell: bash
+            group: free
+            with: ""
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-gnu
-      - uses: msys2/setup-msys2@v2
+          targets: ${{ matrix.target }}
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
           update: true
@@ -78,6 +123,16 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-clang
             mingw-w64-ucrt-x86_64-zlib
+      # What the other two need beyond what a runner has: nasm for libvpx's
+      # assembly, pkg-config for ffmpeg's own libraries, libclang for the
+      # bindings, and the system's zlib, the one thing not built here.
+      - if: runner.os == 'macOS'
+        run: brew install nasm pkgconf
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            nasm pkgconf clang libclang-dev zlib1g-dev
       # ffmpeg and its libraries, built again only when what goes into them
       # changes; their sources, downloaded once.
       - uses: actions/cache@v6
@@ -85,19 +140,21 @@ jobs:
           path: |
             target/ffmpeg
             target/sources
-          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('build.sh', 'codecs.conf') }}
-          restore-keys: ffmpeg-${{ matrix.name }}-
+          key: ffmpeg-${{ matrix.platform }}-${{ matrix.group }}-${{ hashFiles('build.sh', 'codecs.conf') }}
+          restore-keys: ffmpeg-${{ matrix.platform }}-${{ matrix.group }}-
       - run: ./build.sh --with=${{ matrix.with }} --test
+        shell: ${{ matrix.shell }}
       # The free build, which a tag packs and releases; one artifact per
       # platform, named free-<os>-<arch>, which is what its archive is named
       # after (docs/RELEASING.md).
       - if: matrix.with == ''
         uses: actions/upload-artifact@v7
         with:
-          name: free-windows-x86_64
+          name: free-${{ matrix.platform }}
           path: |
-            target/release/ffmpeg-rs.exe
+            target/release/ffmpeg-rs${{ runner.os == 'Windows' && '.exe' || '' }}
             target/release/NOTICES.txt
+          if-no-files-found: error
           # What a tag releases, soon after main's push; kept no longer, as
           # it counts against the account's storage.
           retention-days: 14

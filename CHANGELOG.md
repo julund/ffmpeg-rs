@@ -8,6 +8,13 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 
+- Builds for macOS and Linux, on x86_64 and aarch64, beside the Windows one.
+  `build.sh` builds for the machine it runs on, and CI builds and tests every
+  platform; a release has an archive for each.
+- A Mac makes H.264 again by its own encoder, VideoToolbox, as Windows does
+  by Media Foundation: realtime while a video is watched, and at the quality
+  asked for one made to keep. Linux has no hardware encoder yet and makes VP9.
+
 - `AGENTS.md`, the guide for AI assistants working in this repository, and
   two skills in `.claude/skills/`: `upgrade` moves the build to a new ffmpeg,
   libvpx or Opus, and `release` cuts a version. Both are plain Markdown, so
@@ -18,6 +25,13 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- `codecs.conf` has a group per platform, `free-windows`, `free-macos` and
+  `free-linux`, built beside `free` for the platform being built for. The
+  machine's own H.264 encoder lives there, so no build is enabled with
+  another platform's.
+- The notices say zlib is the system's own shared library on macOS and
+  Linux, where ffmpeg links it rather than carrying it; on Windows it is
+  still MSYS2's, built in.
 - Versions now follow the ffmpeg the build links, as
   `FFMPEG_MAJOR.FFMPEG_MINOR.PORT_REVISION`: a release on the ffmpeg this
   build pins is `9.0.<revision>`, and moving to a new ffmpeg major or minor
@@ -31,6 +45,12 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   `<os>-<arch>` (`windows-x86_64`) rather than a Rust target triple, and the
   notices travel inside the archive instead of beside it.
 - A tag with a suffix, as `v9.0.0-rc.1`, is published as a pre-release.
+
+### Fixed
+
+- `build.sh` finds the crate registry for the notices from where `cargo`
+  itself is, instead of from `USERPROFILE`, which a shell may not set: the
+  notices step ended the build where it wasn't.
 
 ## [0.4.2] - 2026-11-24
 

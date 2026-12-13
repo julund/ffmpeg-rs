@@ -4,7 +4,12 @@
 //! which reads the file and decodes its first picture and first sound into
 //! frames: a picture as NV12, deinterlaced by its video processor, and a
 //! sound as 32-bit floats. Its times are in 100 ns from the file's start.
-//! Elsewhere there's none yet, and opening fails.
+//!
+//! On macOS and Linux there's none yet, and opening fails: a Mac's
+//! VideoToolbox is in the build as an H.264 encoder (codecs.conf), but
+//! decoding a file the build can't read would be AVFoundation's, which isn't
+//! written. `caps` says what the machine has, so a caller asks first rather
+//! than finding out.
 
 use ffmpeg_next::{Rational, frame};
 

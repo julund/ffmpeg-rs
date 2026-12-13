@@ -4,8 +4,8 @@ A small program over a trimmed ffmpeg, built LGPL alone, for an app to start as 
 
 - **caps**: what this build decodes, encodes, reads and writes, from ffmpeg's own registry.
 - **frame**: a frame of a video as a PNG, from some way through it, deinterlaced where it's interlaced, with square pixels, scaled down to fit.
-- **stream**: a video into a fragmented MP4 on stdout that a webview plays as it comes, each of its picture and sound copied as it is or made again: the picture as H.264 by Windows' own encoder where the machine has one and as VP9 where it hasn't, the sound as Opus.
-- **render**: the same into an MP4 file to keep, its index first: the picture fitted inside a largest size and made at a quality, by the machine's hardware H.264, then Windows' software H.264, then VP9, and saying how far it is as it goes.
+- **stream**: a video into a fragmented MP4 on stdout that a webview plays as it comes, each of its picture and sound copied as it is or made again: the picture as H.264 by the machine's own encoder where it has one — Media Foundation on Windows, VideoToolbox on a Mac — and as VP9 where it hasn't, the sound as Opus.
+- **render**: the same into an MP4 file to keep, its index first: the picture fitted inside a largest size and made at a quality, by the machine's hardware H.264, then Windows' software H.264 where that's the machine's encoder, then VP9, and saying how far it is as it goes.
 
 It's written for a desktop photo and video library, to play and show the videos a webview can't: camcorders' DV and AVCHD, DVDs, Xvid and DivX, old phones' 3GP, Flash, Windows Media and the like.
 
@@ -19,7 +19,7 @@ ffmpeg-rs --protocol  the JSON Schema of serve's requests and replies (protocol.
 ffmpeg-rs --version   this program's version, ffmpeg's, and the line ffmpeg was configured with
 ```
 
-What the build has no decoder for, as H.264, HEVC, VC-1 and AAC, `stream` and `render` decode by the system's own decoders where they make it again: on Windows Media Foundation's source reader, which reads the file, decodes its first picture or first sound, deinterlaces the picture and turns it upright. What the build does decode beside it, as a camcorder's AC-3 beside its H.264, is the build's, copied or made again as asked, so a Windows without a decoder for that sound misses nothing; a file the build can't read at all is the system's alone. `caps` says which of those the machine has as `system`. Elsewhere there's none yet. A picture ffmpeg decodes is turned upright by its display matrix, as a phone's is, by ffmpeg's own filters.
+What the build has no decoder for, as H.264, HEVC, VC-1 and AAC, `stream` and `render` decode by the system's own decoders where they make it again: on Windows Media Foundation's source reader, which reads the file, decodes its first picture or first sound, deinterlaces the picture and turns it upright. What the build does decode beside it, as a camcorder's AC-3 beside its H.264, is the build's, copied or made again as asked, so a Windows without a decoder for that sound misses nothing; a file the build can't read at all is the system's alone. `caps` says which of those the machine has as `system`. On macOS and Linux there's none yet — a Mac's VideoToolbox is in the build as an encoder, not as a way to read a file the build can't — so `system` is empty there and such a file fails. A picture ffmpeg decodes is turned upright by its display matrix, as a phone's is, by ffmpeg's own filters.
 
 `render` writes `{"at":<ms>}` on stdout as each second of the video is made, from its start. Its quality is 75 where it isn't said; it's Media Foundation's for H.264 and a constant quality for VP9 (75 is crf 27). A file it leaves after it failed or was killed is half made, so its caller writes it under a name of its own and renames it once it's done.
 
@@ -42,7 +42,9 @@ ffmpeg is built static with `--disable-everything` and only what the groups name
 
 ## Building
 
-On Windows, in [MSYS2](https://www.msys2.org)'s UCRT64 shell, with:
+`./build.sh` builds for the machine it runs on — Windows, macOS or Linux, on x86_64 or aarch64 — and never for another: what one toolchain and C runtime built can't be linked by another's. Rust must be on the PATH, with the target for that machine (`rustup target add`, where it isn't the one rustup installed).
+
+On **Windows**, in [MSYS2](https://www.msys2.org)'s UCRT64 shell, whose gcc links the program against the Universal C Runtime:
 
 ```
 pacman -S --needed make diffutils git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-nasm \
@@ -50,9 +52,21 @@ pacman -S --needed make diffutils git mingw-w64-ucrt-x86_64-toolchain mingw-w64-
 rustup target add x86_64-pc-windows-gnu
 ```
 
-and Rust on the PATH. `./build.sh` downloads ffmpeg, libvpx and Opus at the versions it pins, each checked by its sha256, builds them into `target/ffmpeg/`, by what went into them, so they're built again only when that changes, and then the program against them, and prints the path of the `.exe`, beside which `NOTICES.txt` has the licences of everything built into it. The first build takes some minutes; the ones after, while nothing in ffmpeg changes, as long as cargo does. `./build.sh --test` runs the tests against the build, on the clips in `tests/fixtures`.
+On **macOS**, with the Command Line Tools (`xcode-select --install`) and:
 
-CI builds and tests it with the free group and with every group. A tag `v*` releases the free build alone — no build with a codec under patent is given out — as one archive per platform, `ffmpeg-rs-<version>-<os>-<arch>.zip` on Windows and `.tar.gz` elsewhere, each holding the program, `NOTICES.txt` and `LICENSE`, with the sha256 of every archive beside them. The tag builds nothing itself: it releases the build of the same commit's run on `main`, waiting for it if it's still going, so `main` is pushed before the tag, and a commit whose run failed isn't released. [docs/RELEASING.md](docs/RELEASING.md) has the whole of it.
+```
+brew install nasm pkgconf
+```
+
+On **Linux** (Debian and Ubuntu; the same packages by their own names elsewhere):
+
+```
+sudo apt-get install build-essential nasm pkgconf zlib1g-dev
+```
+
+`./build.sh` downloads ffmpeg, libvpx and Opus at the versions it pins, each checked by its sha256, builds them into `target/ffmpeg/`, by what went into them and for which platform, so they're built again only when that changes, and then the program against them, and prints its path, beside which `NOTICES.txt` has the licences of everything built into it. zlib is the one thing taken from the machine: MSYS2's, built in, on Windows, and the system's own shared library on macOS and Linux. The first build takes some minutes; the ones after, while nothing in ffmpeg changes, as long as cargo does. `./build.sh --test` runs the tests against the build, on the clips in `tests/fixtures`.
+
+CI builds and tests it on every platform, with the free group and with every group. A tag `v*` releases the free build alone — no build with a codec under patent is given out — as one archive per platform, `ffmpeg-rs-<version>-<os>-<arch>.zip` on Windows and `.tar.gz` elsewhere, each holding the program, `NOTICES.txt` and `LICENSE`, with the sha256 of every archive beside them. The tag builds nothing itself: it releases the build of the same commit's run on `main`, waiting for it if it's still going, so `main` is pushed before the tag, and a commit whose run failed isn't released. [docs/RELEASING.md](docs/RELEASING.md) has the whole of it.
 
 ## More
 

@@ -8,11 +8,12 @@
 //!   ffmpeg-rs render --input <path> --output <path> [--max-size <pixels>]
 //!     [--quality 1-100] and stream's --video, --audio and --encoder
 //!
-//! A picture is made again as H.264 by Windows' own encoder where the
-//! machine has one, and as VP9 where it hasn't, deinterlaced and with square
-//! pixels; a sound as Opus. All of them play in an MP4. --encoder vp9 makes
-//! it VP9 where there is a hardware encoder too, as a machine without one
-//! would, and --encoder h264 fails where there's none.
+//! A picture is made again as H.264 by the machine's own encoder where it has
+//! one — Media Foundation on Windows, VideoToolbox on a Mac — and as VP9
+//! where it hasn't, deinterlaced and with square pixels; a sound as Opus. All
+//! of them play in an MP4. --encoder vp9 makes it VP9 where there is a
+//! hardware encoder too, as a machine without one would, and --encoder h264
+//! fails where there's none.
 //!
 //! render makes it to keep rather than to watch at once: H.264 by Windows'
 //! software encoder where there's no hardware one, before VP9, which it makes
@@ -602,15 +603,19 @@ fn threads() -> ffmpeg_next::codec::threading::Config {
 // An encoder to try, the pixels it takes and its settings.
 type Choice = (ffmpeg_next::Codec, format::Pixel, Dictionary<'static>);
 
-// The encoders a picture is tried by, in order. As it's watched: Windows'
-// hardware H.264, then VP9 as fast as it goes. To keep: the hardware's, then
-// Windows' software H.264, then VP9 at the quality asked. h264 alone has no
-// VP9 after it.
+// The encoders a picture is tried by, in order. As it's watched: the
+// machine's own hardware H.264, then VP9 as fast as it goes. To keep: the
+// hardware's, then Windows' software H.264 where that's the machine's
+// encoder, then VP9 at the quality asked. h264 alone has no VP9 after it.
+//
+// Which H.264 encoder a build has is the platform's: Media Foundation on
+// Windows, VideoToolbox on a Mac, none elsewhere (codecs.conf). It's looked
+// up by name rather than by cfg, so a build without one simply finds none.
 fn choices(choice: Encoder, keep: Option<Keep>) -> Result<Vec<Choice>, ffmpeg_next::Error> {
     let mut choices = Vec::new();
     if choice != Encoder::Vp9 {
+        let quality = keep.map(|keep| keep.quality);
         if let Some(codec) = encoder::find_by_name("h264_mf") {
-            let quality = keep.map(|keep| keep.quality);
             choices.push((codec, format::Pixel::NV12, h264_settings(true, quality)));
             if let Some(quality) = quality {
                 choices.push((
@@ -619,6 +624,12 @@ fn choices(choice: Encoder, keep: Option<Keep>) -> Result<Vec<Choice>, ffmpeg_ne
                     h264_settings(false, Some(quality)),
                 ));
             }
+        } else if let Some(codec) = encoder::find_by_name("h264_videotoolbox") {
+            choices.push((
+                codec,
+                format::Pixel::NV12,
+                videotoolbox_settings(keep.is_none(), quality),
+            ));
         }
     }
     if choice != Encoder::H264 {
@@ -645,6 +656,21 @@ fn h264_settings(hardware: bool, quality: Option<u8>) -> Dictionary<'static> {
     settings.set("rate_control", "quality");
     if let Some(quality) = quality {
         settings.set("quality", &quality.to_string());
+    }
+    settings
+}
+
+// VideoToolbox's H.264, a Mac's own encoder: realtime while it's watched, so
+// it never falls behind the player, and the frames before and after it may
+// hold on to where it's made to keep. At a quality, from 1 to 100, which it
+// takes as ffmpeg's constant quality: the qscale flag, and global_quality in
+// lambda units (FF_QP2LAMBDA is 118), as `-q:v` sets them.
+fn videotoolbox_settings(watched: bool, quality: Option<u8>) -> Dictionary<'static> {
+    let mut settings = Dictionary::new();
+    settings.set("realtime", if watched { "1" } else { "0" });
+    if let Some(quality) = quality {
+        settings.set("flags", "+qscale");
+        settings.set("global_quality", &(u32::from(quality) * 118).to_string());
     }
     settings
 }

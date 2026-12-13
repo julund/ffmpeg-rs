@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 # Builds the program: first the ffmpeg it links, trimmed to codecs.conf and
 # LGPL only, with the libraries it uses, from pinned sources; then the
-# program against it, statically, as one .exe.
+# program against it, statically, as one executable.
 #
 #   ./build.sh                  the free group alone
 #   ./build.sh --with=h264,vc1  and those groups of codecs.conf
 #   ./build.sh --test           and then its tests, against that build
 #
-# On Windows it runs in MSYS2's UCRT64 shell (or bash -l with MSYSTEM set
-# to UCRT64), with the packages README.md names: its gcc links the program
-# against Windows' Universal C Runtime, as MSYS2 builds everything now, not
-# the old msvcrt.dll its deprecated MINGW64 has. What it builds of ffmpeg
-# is kept under target/ffmpeg/, by what went into it, and made again only
-# when that changes. It prints the path of the program it made last, beside
-# which NOTICES.txt has the licences of what's built into it.
+# It builds for the machine it runs on — Windows, macOS or Linux, on x86_64
+# or aarch64 — and never for another. On Windows it runs in MSYS2's UCRT64
+# shell (or bash -l with MSYSTEM set to UCRT64), with the packages README.md
+# names: its gcc links the program against Windows' Universal C Runtime, as
+# MSYS2 builds everything now, not the old msvcrt.dll its deprecated MINGW64
+# has.
+#
+# What it builds of ffmpeg is kept under target/ffmpeg/, by what went into it
+# and for which platform, and made again only when that changes. It prints
+# the path of the program it made last, beside which NOTICES.txt has the
+# licences of what's built into it.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -43,18 +47,65 @@ for argument in "$@"; do
 	esac
 done
 
+# The platform: windows under MSYS2's UCRT64, else what the kernel says. It's
+# always the machine's own, as what one toolchain and C runtime built can't be
+# linked by another's; nothing here cross-builds.
 case "${MSYSTEM:-}" in
-UCRT64) TARGET=x86_64-pc-windows-gnu ;;
+UCRT64) OS=windows ;;
+"")
+	case "$(uname -s)" in
+	Darwin) OS=macos ;;
+	Linux) OS=linux ;;
+	*)
+		echo "No build for $(uname -s)." >&2
+		exit 2
+		;;
+	esac
+	;;
 *)
-	echo "Run it in MSYS2's UCRT64 shell." >&2
+	echo "On Windows, run it in MSYS2's UCRT64 shell." >&2
 	exit 2
 	;;
 esac
+case "$(uname -m)" in
+x86_64 | amd64) ARCH=x86_64 ;;
+arm64 | aarch64) ARCH=aarch64 ;;
+*)
+	echo "No build for $(uname -m)." >&2
+	exit 2
+	;;
+esac
+case $OS-$ARCH in
+windows-x86_64) TARGET=x86_64-pc-windows-gnu ;;
+macos-x86_64) TARGET=x86_64-apple-darwin ;;
+macos-aarch64) TARGET=aarch64-apple-darwin ;;
+linux-x86_64) TARGET=x86_64-unknown-linux-gnu ;;
+linux-aarch64) TARGET=aarch64-unknown-linux-gnu ;;
+*)
+	echo "No build for $OS on $ARCH." >&2
+	exit 2
+	;;
+esac
+if [ "$OS" = windows ]; then EXE=.exe; else EXE=""; fi
 
-# The groups asked for, each one codecs.conf has. (Not GROUPS, which is
-# bash's own and can't be set.)
-CHOSEN=(free)
-IFS=, read -ra ASKED <<<"$WITH"
+# The sha256 of a file or of stdin: GNU's tool, or the one macOS has.
+if command -v sha256sum > /dev/null 2>&1; then
+	sum() { sha256sum "$@"; }
+else
+	sum() { shasum -a 256 "$@"; }
+fi
+if command -v nproc > /dev/null 2>&1; then
+	JOBS=$(nproc)
+else
+	JOBS=$(sysctl -n hw.ncpu)
+fi
+
+# The groups asked for, each one codecs.conf has, beside the two always
+# built: free, and this platform's own (free-windows, free-macos), which is
+# what drives the system's own encoder. A platform with no line of its own
+# simply has none. (Not GROUPS, which is bash's own and can't be set.)
+CHOSEN=(free "free-$OS")
+IFS=, read -ra ASKED <<< "$WITH"
 for group in "${ASKED[@]}"; do
 	[ -z "$group" ] && continue
 	if ! grep -q "^$group " codecs.conf; then
@@ -70,7 +121,7 @@ while read -r group kind names; do
 	case $group in "" | \#*) continue ;; esac
 	[[ " ${CHOSEN[*]} " == *" $group "* ]] || continue
 	for name in $names; do ENABLE+=("--enable-$kind=$name"); done
-done <codecs.conf
+done < codecs.conf
 if [ ${#ENABLE[@]} -eq 0 ]; then
 	echo "codecs.conf enabled nothing" >&2
 	exit 1
@@ -78,23 +129,34 @@ fi
 
 # How each is configured, beside where it's installed.
 OPUS_OPTIONS=(--enable-static --disable-shared --disable-doc --disable-extra-programs)
-VPX_OPTIONS=(--target=x86_64-win64-gcc --enable-static --disable-shared
+VPX_OPTIONS=(--enable-static --disable-shared
 	--disable-examples --disable-tools --disable-docs --disable-unit-tests
 	--enable-vp9 --disable-vp8)
+# libvpx guesses its target from the shell it's configured in, which under
+# MSYS2 isn't the one it builds for; elsewhere its guess is the machine.
+if [ "$OS" = windows ]; then VPX_OPTIONS+=(--target=x86_64-win64-gcc); fi
 FFMPEG_OPTIONS=(--enable-static --disable-shared --pkg-config-flags=--static
 	--disable-programs --disable-doc --disable-network
 	--disable-autodetect --disable-everything --disable-avdevice
-	--enable-zlib --enable-libvpx --enable-libopus
+	--enable-zlib --enable-libvpx --enable-libopus)
+case $OS in
+windows)
 	# Windows' own H.264 encoder, which ffmpeg drives through Direct3D 11.
-	--enable-mediafoundation --enable-d3d11va
-	"${ENABLE[@]}")
+	FFMPEG_OPTIONS+=(--enable-mediafoundation --enable-d3d11va)
+	;;
+macos)
+	# The Mac's own H.264 encoder, which ffmpeg drives through VideoToolbox.
+	FFMPEG_OPTIONS+=(--enable-videotoolbox)
+	;;
+esac
+FFMPEG_OPTIONS+=("${ENABLE[@]}")
 
 # Where each is built and installed, by what went into it and into those
 # it's built on, so a change to one makes only it and what's on it again.
-key() { printf '%s\n' "$@" | sha256sum | cut -c1-12; }
-# The environment's toolchain goes into it too, as what one compiler and C
-# runtime built can't be linked by another's.
-LIBS_KEY=$(key "$MSYSTEM" "$OPUS_SHA256" "${OPUS_OPTIONS[@]}" "$VPX_SHA256" "${VPX_OPTIONS[@]}")
+key() { printf '%s\n' "$@" | sum | cut -c1-12; }
+# The platform goes into it too, as what one compiler and C runtime built
+# can't be linked by another's.
+LIBS_KEY=$(key "$OS" "$ARCH" "$OPUS_SHA256" "${OPUS_OPTIONS[@]}" "$VPX_SHA256" "${VPX_OPTIONS[@]}")
 LIBS=$ROOT/target/ffmpeg/$TARGET/libs-$LIBS_KEY
 PREFIX=$ROOT/target/ffmpeg/$TARGET/ffmpeg-$(key "$LIBS_KEY" "$FFMPEG_SHA256" "${FFMPEG_OPTIONS[@]}")
 SOURCES=$ROOT/target/sources
@@ -107,7 +169,7 @@ fetch() {
 	local file=$SOURCES/${url##*/}
 	if [ ! -f "$file" ]; then curl -fsSL -o "$file.part" "$url" && mv "$file.part" "$file"; fi
 	local got
-	got=$(sha256sum "$file" | cut -d' ' -f1)
+	got=$(sum "$file" | cut -d' ' -f1)
 	if [ "$got" != "$sha" ]; then
 		echo "$file is $got, not $sha" >&2
 		exit 1
@@ -116,8 +178,6 @@ fetch() {
 	mkdir -p "$into"
 	tar -xf "$file" -C "$into" --strip-components=1
 }
-
-JOBS=$(nproc)
 
 if [ ! -f "$LIBS/.done" ]; then
 	rm -rf "$LIBS"
@@ -152,19 +212,21 @@ fi
 # pkg-config, with the libraries it was linked with.
 export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig:$LIBS/lib/pkgconfig
 export PKG_CONFIG_ALL_STATIC=1
-# Rust on Windows is mostly the MSVC one, to which this target is another
-# machine's, where pkg-config isn't asked unless it's said to be.
-export PKG_CONFIG_ALLOW_CROSS=1
-# MinGW's compiler, not MSVC's, which the cc crate would otherwise take
-# where Visual Studio is installed; and MinGW's libclang for the bindings.
-export CC_x86_64_pc_windows_gnu=gcc AR_x86_64_pc_windows_gnu=ar
-LIBCLANG_PATH=$(cygpath -m "$(dirname "$(command -v gcc)")")
-export LIBCLANG_PATH
-# Windows' headers, which ffmpeg's for Direct3D bring in, bring in clang's
-# x86 intrinsics through MinGW's intrin.h, among them AMX's tile type, packed
-# and aligned as Rust can't have it. ffmpeg's API has none of them, so their
-# headers are taken as read.
-export BINDGEN_EXTRA_CLANG_ARGS="-D__IMMINTRIN_H -D__X86INTRIN_H"
+if [ "$OS" = windows ]; then
+	# Rust on Windows is mostly the MSVC one, to which this target is another
+	# machine's, where pkg-config isn't asked unless it's said to be.
+	export PKG_CONFIG_ALLOW_CROSS=1
+	# MinGW's compiler, not MSVC's, which the cc crate would otherwise take
+	# where Visual Studio is installed; and MinGW's libclang for the bindings.
+	export CC_x86_64_pc_windows_gnu=gcc AR_x86_64_pc_windows_gnu=ar
+	LIBCLANG_PATH=$(cygpath -m "$(dirname "$(command -v gcc)")")
+	export LIBCLANG_PATH
+	# Windows' headers, which ffmpeg's for Direct3D bring in, bring in clang's
+	# x86 intrinsics through MinGW's intrin.h, among them AMX's tile type, packed
+	# and aligned as Rust can't have it. ffmpeg's API has none of them, so their
+	# headers are taken as read.
+	export BINDGEN_EXTRA_CLANG_ARGS="-D__IMMINTRIN_H -D__X86INTRIN_H"
+fi
 cargo build --release --locked --target "$TARGET"
 # Where cargo puts what it builds, which a configuration may have elsewhere.
 OUT=$(cargo metadata --format-version 1 --no-deps |
@@ -174,7 +236,7 @@ OUT=$(cargo metadata --format-version 1 --no-deps |
 # machine's own target would be, where nothing has to know which that is.
 RELEASE=$OUT/release
 mkdir -p "$RELEASE"
-cp "$OUT/$TARGET/release/ffmpeg-rs.exe" "$RELEASE/ffmpeg-rs.exe"
+cp "$OUT/$TARGET/release/ffmpeg-rs$EXE" "$RELEASE/ffmpeg-rs$EXE"
 
 # The licences of what's built into the program, which go wherever it does:
 # its own, ffmpeg's and the libraries' it links, from their sources.
@@ -182,13 +244,20 @@ section() {
 	printf '%s\n\n' "------------------------------------------------------------------------"
 	printf '%s\n\n' "$1"
 	shift
-	for file in "$@"; do tr -d '\r' <"$file" && printf '\n'; done
+	for file in "$@"; do tr -d '\r' < "$file" && printf '\n'; done
 }
 # The Rust crates built into it, for the target, each with the licence it
 # says and the licence files its source has.
 crates() {
-	local registry
-	registry="$(cygpath -u "${CARGO_HOME:-$USERPROFILE/.cargo}")/registry/src"
+	# CARGO_HOME where it's set, else where cargo itself is: its own bin
+	# directory's parent, which is the one place that needs no guess at a
+	# home directory (MSYS2's isn't the one Windows' cargo installed into).
+	local registry=${CARGO_HOME:-}
+	if [ -n "$registry" ] && [ "$OS" = windows ]; then registry=$(cygpath -u "$registry"); fi
+	if [ -z "$registry" ]; then
+		registry=$(dirname "$(dirname "$(command -v cargo)")")
+	fi
+	registry=$registry/registry/src
 	# Proc macros run as it's built, and aren't in it.
 	cargo tree --locked -e normal,no-proc-macro --target "$TARGET" --prefix none -f '{p}|{l}' |
 		sed 's/ (.*)//' | sort -u |
@@ -196,7 +265,7 @@ crates() {
 			local name=${crate% v*} version=${crate##* v}
 			[ "$name" = ffmpeg-rs ] && continue
 			local dir files=()
-			dir=$(ls -d "$registry"/*/"$name-$version" 2>/dev/null | head -1)
+			dir=$(ls -d "$registry"/*/"$name-$version" 2> /dev/null | head -1)
 			for file in "$dir"/LICENSE* "$dir"/license* "$dir"/COPYING*; do
 				[ -f "$file" ] && files+=("$file")
 			done
@@ -210,10 +279,17 @@ crates() {
 	section "libvpx $VPX_VERSION ($VPX_URL): BSD 3-clause, and its patent grant" \
 		"$LIBS/build/libvpx/LICENSE" "$LIBS/build/libvpx/PATENTS"
 	section "Opus $OPUS_VERSION ($OPUS_URL): BSD 3-clause" "$LIBS/build/opus/COPYING"
-	section "zlib, as MSYS2's mingw-w64-ucrt-x86_64-zlib has it: zlib License" \
-		"$(dirname "$(command -v gcc)")/../share/licenses/zlib/LICENSE"
+	# zlib is built into the program on Windows, where MSYS2's static library
+	# is what ffmpeg links; on macOS and Linux ffmpeg links the system's own
+	# shared library, which the program doesn't carry.
+	if [ "$OS" = windows ]; then
+		section "zlib, as MSYS2's mingw-w64-ucrt-x86_64-zlib has it: zlib License" \
+			"$(dirname "$(command -v gcc)")/../share/licenses/zlib/LICENSE"
+	else
+		section "zlib: the system's own shared library, linked by ffmpeg but not built into the program"
+	fi
 	crates
-} >"$RELEASE/NOTICES.txt"
+} > "$RELEASE/NOTICES.txt"
 
 if [ -n "$TEST" ]; then
 	# The tests ask the program which groups it was built with.
@@ -222,4 +298,4 @@ if [ -n "$TEST" ]; then
 		echo "${CHOSEN[*]}"
 	) cargo test --release --locked --target "$TARGET"
 fi
-echo "$RELEASE/ffmpeg-rs.exe"
+echo "$RELEASE/ffmpeg-rs$EXE"
