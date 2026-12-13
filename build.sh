@@ -150,6 +150,14 @@ fi
 
 # How each is configured, beside where it's installed.
 OPUS_OPTIONS=(--enable-static --disable-shared --disable-doc --disable-extra-programs)
+# Opus detects its CPU's features at run time, and has no way to do that on
+# Windows on ARM: armcpu.c covers Linux, Android, Apple and MSVC, and says
+# to reconfigure with --disable-rtcd anywhere else. Nothing is lost by it —
+# NEON is part of ARMv8-A, so every machine this runs on has what the
+# detection would have looked for, and Opus uses it unconditionally instead.
+if [ "$OS-$ARCH" = windows-aarch64 ]; then
+	OPUS_OPTIONS+=(--disable-rtcd)
+fi
 VPX_OPTIONS=(--enable-static --disable-shared
 	--disable-examples --disable-tools --disable-docs --disable-unit-tests
 	--enable-vp9 --disable-vp8)

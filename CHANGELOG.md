@@ -33,6 +33,11 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   Windows on ARM, reporting `x86_64` in either shell; the Windows ARM64
   build came out as an x86_64 one, down to libvpx configuring x86 assembly
   and then failing for want of nasm. The shell says which architecture now.
+- Opus is built without run-time CPU detection on Windows on ARM, which it
+  has no way to do there: its own detection covers Linux, Android, Apple and
+  MSVC and says to reconfigure without it anywhere else. Nothing is lost —
+  NEON is part of ARMv8-A, so what the detection would have looked for is
+  always there and Opus uses it unconditionally.
 - Opus and libvpx are built for aarch64 on Windows on ARM, not x86_64. MSYS2
   is started with the machine's PATH inherited and the CLANGARM64 shell has
   no gcc, so Opus's autotools and libvpx's `arm64-win64-gcc` target both
