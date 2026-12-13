@@ -67,43 +67,36 @@ jobs:
           - platform: windows-x86_64
             runner: windows-latest
             target: x86_64-pc-windows-gnu
-            shell: msys2 {0}
             group: free
             with: ""
           - platform: windows-x86_64
             runner: windows-latest
             target: x86_64-pc-windows-gnu
-            shell: msys2 {0}
             group: every group
             with: h264,hevc,vc1,aac-encoder
           - platform: linux-x86_64
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            shell: bash
             group: free
             with: ""
           - platform: linux-x86_64
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            shell: bash
             group: every group
             with: h264,hevc,vc1,aac-encoder
           - platform: linux-aarch64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            shell: bash
             group: free
             with: ""
           - platform: macos-aarch64
             runner: macos-latest
             target: aarch64-apple-darwin
-            shell: bash
             group: free
             with: ""
           - platform: macos-x86_64
             runner: macos-15-intel
             target: x86_64-apple-darwin
-            shell: bash
             group: free
             with: ""
     steps:
@@ -142,8 +135,12 @@ jobs:
             target/sources
           key: ffmpeg-${{ matrix.platform }}-${{ matrix.group }}-${{ hashFiles('build.sh', 'codecs.conf') }}
           restore-keys: ffmpeg-${{ matrix.platform }}-${{ matrix.group }}-
-      - run: ./build.sh --with=${{ matrix.with }} --test
-        shell: ${{ matrix.shell }}
+      - if: runner.os == 'Windows'
+        run: ./build.sh --with=${{ matrix.with }} --test
+        shell: msys2 {0}
+      - if: runner.os != 'Windows'
+        run: ./build.sh --with=${{ matrix.with }} --test
+        shell: bash
       # The free build, which a tag packs and releases; one artifact per
       # platform, named free-<os>-<arch>, which is what its archive is named
       # after (docs/RELEASING.md).

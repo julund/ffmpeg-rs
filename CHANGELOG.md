@@ -51,6 +51,8 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Fixed
 
+- CI uses each platform's literal shell when building the release matrix, so
+  GitHub can validate and start the workflow.
 - `build.sh` finds the crate registry for the notices from where `cargo`
   itself is, instead of from `USERPROFILE`, which a shell may not set: the
   notices step ended the build where it wasn't.
