@@ -29,10 +29,19 @@ Versions before 9.0.0 were 0.x, from before the version followed ffmpeg's.
 
 ## The branch
 
-`main` is the only branch, and it's release-ready: every push to it is built
-and tested by CI, with the free group and with every group. A tag builds
-nothing itself — it releases `main`'s run of the same commit, so `main` is
-pushed first and a commit whose run failed is never released.
+`dev` is the integration branch: work is committed there, and every push to
+it is built and tested by CI, with the free group and with every group.
+
+`main` is release-ready. It is fast-forwarded from a green `dev` and triggers
+nothing of its own; it marks the commit a tag may release.
+
+A tag builds nothing itself — it releases `dev`'s run of the same commit, so
+a release is the program that passed and a commit is built once. `dev` is
+pushed first, and a commit whose run failed is never released.
+
+One consequence worth stating: **a commit that only ever existed on `main`
+has no `dev` run and cannot be released.** A release-only correction goes
+through `dev` like anything else, and is then fast-forwarded into `main`.
 
 ## Cutting it
 
@@ -42,11 +51,14 @@ pushed first and a commit whose run failed is never released.
    and leave a fresh empty `## [Unreleased]` above it.
 4. `./build.sh --test`, and `./build.sh --with=h264,hevc,vc1,aac-encoder
    --test` where anything of the build changed.
-5. Commit on `main` and push it. Wait for its run to pass.
-6. `git tag -a v<version> -m "ffmpeg-rs <version>"` on that commit, and push
-   the tag.
+5. Commit on `dev` and push it. Wait for its run to pass: that run is what
+   the release is made from.
+6. `git switch main && git merge --ff-only dev`, so the commit is the one
+   `dev` built.
+7. `git tag -a v<version> -m "ffmpeg-rs <version>"` on that commit, and push
+   `main` and the tag.
 
-A release that went wrong isn't re-tagged: fix it on `main` and release the
+A release that went wrong isn't re-tagged: fix it on `dev` and release the
 next revision.
 
 ## What a release publishes

@@ -47,8 +47,11 @@ not reads the file and follows it.
   `## [Unreleased]`, in
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form, in the
   commit that makes the change.
-- **The branch.** `main` is the only branch and is release-ready: push it,
-  let its run pass, and only then tag.
+- **The branch.** `dev` is the integration branch: commit work there, push
+  it, and let its run pass. `main` is release-ready and is fast-forwarded
+  from a green `dev`; it triggers nothing itself. A tag builds nothing
+  either — it releases what `dev`'s run of the same commit built and tested,
+  so a commit `dev` never ran can't be released.
 - **Commits.** A subject that says what changed, as a sentence without a
   full stop; a body with how it was done and how it was checked.
 - **It stands on its own.** The program is written for no particular

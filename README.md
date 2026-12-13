@@ -17,6 +17,7 @@ ffmpeg-rs stream --input <path> [--start <ms>] [--video copy|transcode] [--audio
 ffmpeg-rs render --input <path> --output <path> [--max-size <pixels>] [--quality 1-100] [--video copy|transcode] [--audio copy|transcode|none] [--encoder auto|h264|vp9]
 ffmpeg-rs --protocol  the JSON Schema of serve's requests and replies (protocol.json)
 ffmpeg-rs --version   this program's version, ffmpeg's, and the line ffmpeg was configured with
+ffmpeg-rs --caps      what this build decodes, encodes, reads and writes, as serve's caps answers it
 ```
 
 What the build has no decoder for, as H.264, HEVC, VC-1 and AAC, `stream` and `render` decode by the system's own decoders where they make it again: on Windows Media Foundation's source reader, which reads the file, decodes its first picture or first sound, deinterlaces the picture and turns it upright. What the build does decode beside it, as a camcorder's AC-3 beside its H.264, is the build's, copied or made again as asked, so a Windows without a decoder for that sound misses nothing; a file the build can't read at all is the system's alone. `caps` says which of those the machine has as `system`. On macOS and Linux there's none yet — a Mac's VideoToolbox is in the build as an encoder, not as a way to read a file the build can't — so `system` is empty there and such a file fails. A picture ffmpeg decodes is turned upright by its display matrix, as a phone's is, by ffmpeg's own filters.

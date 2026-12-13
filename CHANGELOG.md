@@ -10,11 +10,21 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 - Native Windows ARM64 builds and release archives, made with MSYS2's
   CLANGARM64 toolchain beside Windows x86_64.
+- `ffmpeg-rs --caps`, the answer `serve` gives a caps request, for a caller
+  that wants what the build has without speaking the protocol.
+- A capabilities report: what each platform's released build has, read from
+  ffmpeg's own registry in the build itself, rendered by
+  `scripts/caps_report.py` and deployed to GitHub Pages on a release tag.
 
 ### Changed
 
 - Release descriptions contain only a `Full Changelog` comparison link from
   the previous published tag to the new one.
+- `dev` is the integration branch and is what CI builds and tests; `main` is
+  release-ready, fast-forwarded from a green `dev`, and triggers nothing of
+  its own. A tag still builds nothing and now releases `dev`'s run of the
+  same commit, so a commit that only ever existed on `main` cannot be
+  released.
 
 ## [9.1.0] - 2026-12-13
 

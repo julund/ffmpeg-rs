@@ -40,8 +40,20 @@ fn main() -> ExitCode {
             );
             ExitCode::SUCCESS
         }
+        // The same answer `serve` gives to a caps request, for a caller that
+        // wants it without speaking the protocol — the build's own registry,
+        // so it can't claim what it wasn't built with.
+        Some("--caps") => {
+            println!(
+                "{}",
+                serde_json::to_string(&caps::caps()).unwrap_or_default()
+            );
+            ExitCode::SUCCESS
+        }
         _ => {
-            eprintln!("Usage: ffmpeg-rs serve | stream ... | render ... | --protocol | --version");
+            eprintln!(
+                "Usage: ffmpeg-rs serve | stream ... | render ... | --protocol | --version | --caps"
+            );
             ExitCode::from(2)
         }
     }

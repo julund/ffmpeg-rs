@@ -1,0 +1,104 @@
+name: Capabilities report
+
+# What each platform's released build actually has, from ffmpeg's own
+# registry: the caps.json every free build writes, rendered into one
+# self-contained page and deployed to GitHub Pages on a release tag, or on
+# demand for whatever `dev` built last.
+#
+# It builds nothing. Like the release itself, it takes dev's run of the
+# commit, so the page describes the builds that were published and not
+# another compile of them.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deployment at a time; a newer run replaces an older one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To find dev's run of the commit and download what it built.
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # On a tag, dev's run of this very commit — the builds the release is
+      # made of. On a manual run there is no tag to match, so the newest
+      # successful run of dev stands in.
+      - name: Take dev's builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            for attempt in $(seq 1 18); do
+              run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+                --branch dev --event push --commit "$GITHUB_SHA" --limit 1 \
+                --json databaseId --jq '.[0].databaseId')
+              [ -n "$run" ] && break
+              sleep 10
+            done
+            if [ -z "$run" ]; then
+              echo "::error::$GITHUB_SHA has no run on dev: push dev, then main and the tag"
+              exit 1
+            fi
+            if ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
+              echo "::error::dev's run $run of $GITHUB_SHA didn't pass"
+              exit 1
+            fi
+          else
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+              --branch dev --event push --status success --limit 1 \
+              --json databaseId --jq '.[0].databaseId')
+            if [ -z "$run" ]; then
+              echo "::error::dev has no successful run to report on"
+              exit 1
+            fi
+          fi
+          echo "reporting on what dev's run $run built"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'free-*' --dir "$RUNNER_TEMP/artifacts"
+
+      - name: Render reports/caps/index.html
+        run: |
+          set -eu
+          version=""
+          [ "$GITHUB_REF_TYPE" = tag ] && version="${GITHUB_REF_NAME#v}"
+          mkdir -p reports/caps
+          python3 -I scripts/caps_report.py "$RUNNER_TEMP/artifacts" \
+            --version "$version" > reports/caps/index.html
+          test -s reports/caps/index.html
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v7
+        with:
+          name: caps-report
+          path: reports/caps/index.html
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: reports/caps
+
+  deploy:
+    needs: generate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the capabilities report
+        id: deployment
+        uses: actions/deploy-pages@v5
