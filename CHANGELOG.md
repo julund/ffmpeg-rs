@@ -1,0 +1,97 @@
+# Changelog
+
+All notable changes to `ffmpeg-rs` are documented here, in
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form. Versions
+follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
+
+## [Unreleased]
+
+### Added
+
+- `AGENTS.md`, the guide for AI assistants working in this repository, and
+  two skills in `.claude/skills/`: `upgrade` moves the build to a new ffmpeg,
+  libvpx or Opus, and `release` cuts a version. Both are plain Markdown, so
+  an assistant whose harness does not load skills reads and follows them.
+- `docs/RELEASING.md`: the version scheme, the branch, the tag, and what a
+  release publishes.
+- This changelog, with the releases up to 0.4.2 as their tags recorded them.
+
+### Changed
+
+- Versions now follow the ffmpeg the build links, as
+  `FFMPEG_MAJOR.FFMPEG_MINOR.PORT_REVISION`: a release on the ffmpeg this
+  build pins is `9.0.<revision>`, and moving to a new ffmpeg major or minor
+  resets the revision to `0`. The version before this one was `0.4.2`.
+- CI refuses a release tag whose version does not begin with the ffmpeg the
+  build pins, or whose name and crate version differ.
+- A release publishes one archive per platform,
+  `ffmpeg-rs-<version>-<os>-<arch>.zip` on Windows and `.tar.gz` elsewhere,
+  each holding the program, `NOTICES.txt` and `LICENSE`, with
+  `ffmpeg-rs-<version>-SHA256SUMS.txt` beside them. The platform in a name is
+  `<os>-<arch>` (`windows-x86_64`) rather than a Rust target triple, and the
+  notices travel inside the archive instead of beside it.
+- A tag with a suffix, as `v9.0.0-rc.1`, is published as a pre-release.
+
+## [0.4.2] - 2026-11-24
+
+### Changed
+
+- The program is built in MSYS2's UCRT64 shell, against Windows' Universal C
+  Runtime, instead of the deprecated MINGW64 and `msvcrt.dll`.
+
+## [0.4.1] - 2026-11-23
+
+### Fixed
+
+- Each stream of a file is decoded by the decoder that has it: what this
+  build decodes stays the build's even when another stream of the same file
+  has to go to the system's decoder, so a camcorder's AC-3 sound beside its
+  H.264 picture is no longer lost.
+
+## [0.4.0] - 2026-11-19
+
+### Added
+
+- The system's own decoders, for what the build has none for — H.264, HEVC,
+  VC-1 and AAC — through Media Foundation's source reader on Windows.
+  `caps` says which of them the machine has, as `system`.
+
+### Fixed
+
+- A picture is turned upright by its display matrix, as a phone's video is.
+
+## [0.3.0] - 2026-11-19
+
+### Added
+
+- `render`: a video into an MP4 file to keep, its index first, the picture
+  fitted inside a largest size and made at a quality, and `{"at":<ms>}` on
+  stdout as each second is made.
+
+## [0.2.1] - 2026-11-19
+
+### Fixed
+
+- Sound made again keeps its own time, instead of drifting from the picture.
+
+## [0.2.0] - 2026-11-19
+
+### Changed
+
+- `stream` puts a video on the file's own timeline, so seeking in a webview
+  lands where it is asked to.
+
+## [0.1.0] - 2026-11-19
+
+### Added
+
+- The program over a trimmed, LGPL-only ffmpeg: `caps` (what the build
+  decodes, encodes, reads and writes), `frame` (a frame of a video as a PNG),
+  `stream` (a video as a fragmented MP4 on stdout), `serve` (JSON lines in
+  and out), `--protocol` and `--version`.
+- `build.sh`, which builds ffmpeg, libvpx and Opus from pinned sources and
+  the program against them, and refuses a build that is not LGPL alone.
+- `codecs.conf`: what the build is enabled with, in groups, the `free` group
+  always built and every patented codec only when it is asked for.
+- CI: the free build and the build with every group, and a tag `v*` that
+  releases the free build alone with its notices.

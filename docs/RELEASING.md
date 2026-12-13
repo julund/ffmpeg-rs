@@ -1,0 +1,72 @@
+# Releasing
+
+The version, the branch, the tag, and what a release gives out. What's
+changed about the build itself, and how to move it to a new ffmpeg, is
+[UPGRADING.md](UPGRADING.md).
+
+## The version
+
+```text
+FFMPEG_MAJOR.FFMPEG_MINOR.PORT_REVISION
+```
+
+The first two parts are the ffmpeg `build.sh` pins (`FFMPEG_VERSION`); the
+third counts this program's own releases on it. So with ffmpeg 9.0.x pinned:
+
+- `9.0.0` is the first release on that ffmpeg;
+- `9.0.1` is the next release of this program on it, whatever changed — the
+  program, a library, ffmpeg's own patch release, or the packaging;
+- `9.1.0` is the first release after the pin moves to ffmpeg 9.1.
+
+ffmpeg's patch (the `.2` of 9.0.2) isn't in the version: a move from 9.0.2 to
+9.0.3 is another revision on the same 9.0, and `--version` says which ffmpeg
+a build actually has.
+
+The version is in `Cargo.toml`, and `Cargo.lock` with it (`cargo update -w`).
+CI refuses a tag whose version doesn't begin with the ffmpeg `build.sh` pins.
+
+Versions before 9.0.0 were 0.x, from before the version followed ffmpeg's.
+
+## The branch
+
+`main` is the only branch, and it's release-ready: every push to it is built
+and tested by CI, with the free group and with every group. A tag builds
+nothing itself — it releases `main`'s run of the same commit, so `main` is
+pushed first and a commit whose run failed is never released.
+
+## Cutting it
+
+1. Choose the version by the scheme above.
+2. Set it in `Cargo.toml` and `Cargo.lock`.
+3. Turn `CHANGELOG.md`'s `## [Unreleased]` into `## [<version>] - <date>`,
+   and leave a fresh empty `## [Unreleased]` above it.
+4. `./build.sh --test`, and `./build.sh --with=h264,hevc,vc1,aac-encoder
+   --test` where anything of the build changed.
+5. Commit on `main` and push it. Wait for its run to pass.
+6. `git tag -a v<version> -m "ffmpeg-rs <version>"` on that commit, and push
+   the tag.
+
+A release that went wrong isn't re-tagged: fix it on `main` and release the
+next revision.
+
+## What a release publishes
+
+The free build alone — no codec still under patent is given out — one archive
+per platform, named
+
+```text
+ffmpeg-rs-<version>-<os>-<arch>.<ext>
+```
+
+with `os` one of `linux`, `macos` or `windows`, `arch` one of `x86_64` or
+`aarch64`, and `ext` `zip` on Windows and `tar.gz` elsewhere. Each archive
+holds three files at its root: the program (`ffmpeg-rs`, `.exe` on Windows),
+`NOTICES.txt` with the licences of everything built into it, and `LICENSE`.
+
+Beside the archives is `ffmpeg-rs-<version>-SHA256SUMS.txt`, the sha256 of
+each, so a download can be checked before it's unpacked.
+
+Releases are immutable, so a program that runs ffmpeg-rs pins the version
+alone; every asset name follows from it.
+
+A tag with a suffix, as `v9.0.0-rc.1`, is published as a pre-release.

@@ -1,9 +1,10 @@
 # Builds and tests the program with the free group alone and with every
 # group, so that neither rots while the other is the one used. A tag v*
-# releases the free build alone, with its notices: no build with a codec
-# under patent is given out. The tag builds nothing of its own: it releases
-# what main's run of the same commit built and tested, so a release is the
-# program that passed, and a commit is built once.
+# releases the free build alone, one archive per platform with its notices
+# in it: no build with a codec under patent is given out. The tag builds
+# nothing of its own: it releases what main's run of the same commit built
+# and tested, so a release is the program that passed, and a commit is built
+# once. docs/RELEASING.md has the version, the tag and the assets.
 name: CI
 
 on:
@@ -16,7 +17,37 @@ permissions:
   contents: read
 
 jobs:
+  # The version, before anything is built or released: it follows the ffmpeg
+  # build.sh pins, and a tag says the version the crate says
+  # (docs/RELEASING.md).
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The version follows ffmpeg's, and the tag says it
+        run: |
+          crate=$(awk '/^\[package\]/ { in_package = 1; next }
+                       /^\[/ { in_package = 0 }
+                       in_package && /^version = / { gsub(/[" ]/, ""); sub(/^version=/, ""); print; exit }' Cargo.toml)
+          ffmpeg=$(sed -n 's/^FFMPEG_VERSION=//p' build.sh | head -1)
+          # A pre-release suffix (9.0.0-rc.1) is no part of the numbers.
+          core=${crate%%-*}
+          if [ "${core%.*}" != "${ffmpeg%.*}" ]; then
+            echo "::error::Cargo.toml says $crate, but build.sh pins ffmpeg $ffmpeg: the version's first two parts are ffmpeg's"
+            exit 1
+          fi
+          echo "ffmpeg-rs $crate <-> ffmpeg $ffmpeg: OK"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag=${GITHUB_REF_NAME#v}
+            if [ "$tag" != "$crate" ]; then
+              echo "::error::tag $GITHUB_REF_NAME but Cargo.toml says $crate"
+              exit 1
+            fi
+            echo "tag $GITHUB_REF_NAME <-> Cargo.toml $crate: OK"
+          fi
+
   build:
+    needs: version
     if: github.ref_type != 'tag'
     name: build (${{ matrix.name }})
     runs-on: windows-latest
@@ -57,10 +88,13 @@ jobs:
           key: ffmpeg-${{ matrix.name }}-${{ hashFiles('build.sh', 'codecs.conf') }}
           restore-keys: ffmpeg-${{ matrix.name }}-
       - run: ./build.sh --with=${{ matrix.with }} --test
+      # The free build, which a tag packs and releases; one artifact per
+      # platform, named free-<os>-<arch>, which is what its archive is named
+      # after (docs/RELEASING.md).
       - if: matrix.with == ''
         uses: actions/upload-artifact@v7
         with:
-          name: free
+          name: free-windows-x86_64
           path: |
             target/release/ffmpeg-rs.exe
             target/release/NOTICES.txt
@@ -69,6 +103,7 @@ jobs:
           retention-days: 14
 
   release:
+    needs: version
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -76,9 +111,11 @@ jobs:
       # To find main's run of the commit and download what it built.
       actions: read
     steps:
+      # For LICENSE, which goes into every archive.
+      - uses: actions/checkout@v7
       # main's run of the tagged commit, waited for where it's still going
       # (a tag pushed with main starts its run at the same time), and its
-      # free build; a commit main hasn't run, or whose run failed, isn't
+      # free builds; a commit main hasn't run, or whose run failed, isn't
       # released.
       - name: Take main's build of the commit
         env:
@@ -99,17 +136,49 @@ jobs:
             echo "::error::main's run $run of $GITHUB_SHA didn't pass"
             exit 1
           fi
-          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name free
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'free-*' --dir "$RUNNER_TEMP/artifacts"
+      # One archive per platform, ffmpeg-rs-<version>-<os>-<arch>, .zip on
+      # Windows and .tar.gz elsewhere, each holding the program, the licences
+      # of what's built into it and this program's own; and the sha256 of
+      # every archive beside them, so a download is checked before it's
+      # unpacked (docs/RELEASING.md).
+      - name: Pack the free builds
+        run: |
+          set -eu
+          version=${GITHUB_REF_NAME#v}
+          out=$RUNNER_TEMP/release
+          mkdir -p "$out"
+          for dir in "$RUNNER_TEMP"/artifacts/free-*; do
+            platform=${dir##*/free-}
+            cp LICENSE "$dir/"
+            case $platform in
+              windows-*)
+                ( cd "$dir" && zip -q -X "$out/ffmpeg-rs-$version-$platform.zip" \
+                    ffmpeg-rs.exe NOTICES.txt LICENSE )
+                ;;
+              *)
+                # Artifacts come back without the executable bit.
+                chmod +x "$dir/ffmpeg-rs"
+                tar -czf "$out/ffmpeg-rs-$version-$platform.tar.gz" \
+                  -C "$dir" ffmpeg-rs NOTICES.txt LICENSE
+                ;;
+            esac
+          done
+          cd "$out"
+          sha256sum ffmpeg-rs-* > "ffmpeg-rs-$version-SHA256SUMS.txt"
+          cat "ffmpeg-rs-$version-SHA256SUMS.txt"
       - name: Release the free build
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -eu
           version=${TAG#v}
-          mv ffmpeg-rs.exe "ffmpeg-rs-$version-x86_64-pc-windows-gnu.exe"
-          mv NOTICES.txt "ffmpeg-rs-$version-NOTICES.txt"
-          sha256sum ffmpeg-rs-* > "ffmpeg-rs-$version-SHA256SUMS.txt"
+          # A tag with a suffix (v9.0.0-rc.1) is a pre-release.
+          prerelease=()
+          if [ "$TAG" != "${TAG%%-*}" ]; then prerelease=(--prerelease); fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "ffmpeg-rs $version" \
-            --notes "The free build alone: no codec under patent. Its source is this tag; the sources of what's built into it, and their licences, are in the notices." \
-            ffmpeg-rs-*
+            --title "ffmpeg-rs $version" "${prerelease[@]}" \
+            --notes "The free build alone: no codec under patent. Its source is this tag; the sources of what's built into it, and their licences, are in the notices in each archive." \
+            "$RUNNER_TEMP"/release/ffmpeg-rs-*
