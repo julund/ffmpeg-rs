@@ -105,15 +105,17 @@ fi
 # what drives the system's own encoder. A platform with no line of its own
 # simply has none. (Not GROUPS, which is bash's own and can't be set.)
 CHOSEN=(free "free-$OS")
-IFS=, read -ra ASKED <<< "$WITH"
-for group in "${ASKED[@]}"; do
-	[ -z "$group" ] && continue
-	if ! grep -q "^$group " codecs.conf; then
-		echo "codecs.conf has no group $group" >&2
-		exit 2
-	fi
-	CHOSEN+=("$group")
-done
+if [ -n "$WITH" ]; then
+	IFS=, read -ra ASKED <<< "$WITH"
+	for group in "${ASKED[@]}"; do
+		[ -z "$group" ] && continue
+		if ! grep -q "^$group " codecs.conf; then
+			echo "codecs.conf has no group $group" >&2
+			exit 2
+		fi
+		CHOSEN+=("$group")
+	done
+fi
 
 # What ffmpeg is enabled with, from the groups' lines.
 ENABLE=()
