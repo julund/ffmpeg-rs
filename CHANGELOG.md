@@ -33,6 +33,17 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
   Windows on ARM, reporting `x86_64` in either shell; the Windows ARM64
   build came out as an x86_64 one, down to libvpx configuring x86 assembly
   and then failing for want of nasm. The shell says which architecture now.
+- Opus and libvpx are built for aarch64 on Windows on ARM, not x86_64. MSYS2
+  is started with the machine's PATH inherited and the CLANGARM64 shell has
+  no gcc, so Opus's autotools and libvpx's `arm64-win64-gcc` target both
+  found the runner's own x86_64 MinGW gcc and built x86_64 libraries into
+  the aarch64 prefix, which the linker rejected as "machine type x64
+  conflicts with arm64" and ffmpeg reported as Opus missing. Both are given
+  the shell's own toolchain now.
+- The zlib licence in the notices is read from the shell's own tree, and
+  names the package that shell installs. It was found through `command -v
+  gcc`, which on Windows on ARM is the runner's MinGW rather than MSYS2's,
+  and the package was named as x86_64's whichever shell built it.
 - ffmpeg assembles its aarch64 sources with clang on Windows on ARM. It
   found its C compiler and its sources on its own, but assembled them with
   the x86 `as` that MSYS2 leaves on the PATH, so the build failed on

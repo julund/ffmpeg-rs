@@ -87,9 +87,15 @@ CLANGARM64)
 	exit 2
 	;;
 esac
+# The Rust target, and on Windows the MSYS2 package the zlib built into the
+# program comes from, which the notices name.
 case $OS-$ARCH in
-windows-x86_64) TARGET=x86_64-pc-windows-gnu ;;
-windows-aarch64) TARGET=aarch64-pc-windows-gnullvm ;;
+windows-x86_64)
+	TARGET=x86_64-pc-windows-gnu ZLIB_PACKAGE=mingw-w64-ucrt-x86_64-zlib
+	;;
+windows-aarch64)
+	TARGET=aarch64-pc-windows-gnullvm ZLIB_PACKAGE=mingw-w64-clang-aarch64-zlib
+	;;
 macos-x86_64) TARGET=x86_64-apple-darwin ;;
 macos-aarch64) TARGET=aarch64-apple-darwin ;;
 linux-x86_64) TARGET=x86_64-unknown-linux-gnu ;;
@@ -208,13 +214,28 @@ fetch() {
 	tar -xf "$file" -C "$into" --strip-components=1
 }
 
+# The toolchain each library is configured with, where its own guess is
+# wrong. The CLANGARM64 shell has no gcc, and MSYS2 is started with the
+# machine's PATH inherited, which leaves the runner's own x86_64 MinGW gcc
+# on it: Opus's autotools looks for gcc and finds that one, and libvpx's
+# arm64-win64-gcc target names gcc outright. Both then build an x86_64
+# library and install it into the aarch64 prefix, where it isn't found by
+# pkg-config so much as rejected by the linker — "machine type x64 conflicts
+# with arm64". Named here, both use the toolchain the shell is for.
+LIBS_ENV=()
+if [ "$OS-$ARCH" = windows-aarch64 ]; then
+	LIBS_ENV=(CC=clang AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip)
+fi
+
 if [ ! -f "$LIBS/.done" ]; then
 	rm -rf "$LIBS"
 	fetch "$OPUS_URL" "$OPUS_SHA256" "$LIBS/build/opus"
-	(cd "$LIBS/build/opus" && ./configure --prefix="$LIBS" "${OPUS_OPTIONS[@]}" &&
+	(cd "$LIBS/build/opus" &&
+		env ${LIBS_ENV[@]+"${LIBS_ENV[@]}"} ./configure --prefix="$LIBS" "${OPUS_OPTIONS[@]}" &&
 		make -j"$JOBS" && make install)
 	fetch "$VPX_URL" "$VPX_SHA256" "$LIBS/build/libvpx"
-	(cd "$LIBS/build/libvpx" && ./configure --prefix="$LIBS" "${VPX_OPTIONS[@]}" &&
+	(cd "$LIBS/build/libvpx" &&
+		env ${LIBS_ENV[@]+"${LIBS_ENV[@]}"} ./configure --prefix="$LIBS" "${VPX_OPTIONS[@]}" &&
 		make -j"$JOBS" && make install)
 	touch "$LIBS/.done"
 fi
@@ -327,8 +348,12 @@ crates() {
 	# is what ffmpeg links; on macOS and Linux ffmpeg links the system's own
 	# shared library, which the program doesn't carry.
 	if [ "$OS" = windows ]; then
-		section "zlib, as MSYS2's mingw-w64-ucrt-x86_64-zlib has it: zlib License" \
-			"$(dirname "$(command -v gcc)")/../share/licenses/zlib/LICENSE"
+		# MSYSTEM_PREFIX is the shell's own tree (/ucrt64, /clangarm64),
+		# which is where the zlib ffmpeg linked came from. Not `command -v
+		# gcc`: there is no gcc in the CLANGARM64 shell, so that found the
+		# runner's own MinGW and looked for the licence under it.
+		section "zlib, as MSYS2's $ZLIB_PACKAGE has it: zlib License" \
+			"$MSYSTEM_PREFIX/share/licenses/zlib/LICENSE"
 	else
 		section "zlib: the system's own shared library, linked by ffmpeg but not built into the program"
 	fi
