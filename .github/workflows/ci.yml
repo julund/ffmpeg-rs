@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # The newest glibc a Linux release may ask for: Ubuntu 22.04's, which
+  # Debian 12 and every desktop since have too.
+  GLIBC_FLOOR: "2.35"
+
 jobs:
   # The version, before anything is built or released: it follows the ffmpeg
   # build.sh pins, and a tag says the version the crate says
@@ -56,6 +61,12 @@ jobs:
   # build.sh builds for the machine it runs on and never for another, so
   # there's a runner per platform: `platform` is <os>-<arch>, as a release
   # names it, and it names the artifact a tag packs.
+  #
+  # Linux is built on the oldest Ubuntu GitHub still runs, as a program
+  # linked on Linux runs on that glibc and later ones only: ubuntu-latest's
+  # gave a build none of the desktops a release or two behind could start.
+  # GLIBC_FLOOR below is what a release may ask for, and a build that asks
+  # for more fails.
   #
   # The free group is built on every platform, as that's what's released.
   # Every group is built beside it on the two platforms that are cheap to
@@ -100,17 +111,17 @@ jobs:
             group: free
             with: ""
           - platform: linux-x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             group: free
             with: ""
           - platform: linux-x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             group: every group
             with: h264,hevc,vc1,aac-encoder
           - platform: linux-aarch64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
             group: free
             with: ""
@@ -179,6 +190,19 @@ jobs:
             target/ffmpeg/*/ffmpeg-*/lib/pkgconfig/*.pc
           if-no-files-found: warn
           retention-days: 14
+      # The newest glibc the program asks for, which is the oldest Linux it
+      # starts on: no newer than the floor, or no desktop older than the
+      # runner could run a release.
+      - if: runner.os == 'Linux'
+        name: The program runs on glibc ${{ env.GLIBC_FLOOR }}
+        run: |
+          needs=$(objdump -T target/release/ffmpeg-rs | grep -o 'GLIBC_[0-9.]*' \
+            | sed 's/GLIBC_//' | sort -uV | tail -1)
+          if [ "$(printf '%s\n%s\n' "$needs" "$GLIBC_FLOOR" | sort -V | tail -1)" != "$GLIBC_FLOOR" ]; then
+            echo "::error::the program asks for glibc $needs, past the floor of $GLIBC_FLOOR"
+            exit 1
+          fi
+          echo "asks for glibc $needs, the floor is $GLIBC_FLOOR: OK"
       # What this build actually has, from ffmpeg's own registry, read on the
       # machine that built it: every runner here is native, so each platform
       # answers for itself. The free group only, as that's what's released

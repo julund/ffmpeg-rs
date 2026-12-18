@@ -86,6 +86,12 @@ GitHub retires its Intel macOS runners in 2027. `build.sh` still builds on
 an Intel Mac — it builds for the machine it runs on — but no such machine is
 built on or released from here.
 
+A Linux build runs on the glibc it was linked against and later ones only,
+so Linux is built on the oldest Ubuntu GitHub runs, and CI fails a build that
+asks for a glibc past `GLIBC_FLOOR` in `ci.yml`, 2.35 (Ubuntu 22.04, Debian
+12). When GitHub retires that runner, the floor moves with the next one and
+is said in the changelog.
+
 Beside the archives is `ffmpeg-rs-<version>-SHA256SUMS.txt`, the sha256 of
 each, so a download can be checked before it's unpacked.
 

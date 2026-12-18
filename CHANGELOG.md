@@ -6,6 +6,14 @@ follow the ffmpeg the build links: see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [9.1.2] - 2026-12-18
+
+### Fixed
+
+- The Linux builds start on glibc 2.35 and later, as Ubuntu 22.04 and
+  Debian 12 have, where 9.1.1's asked for the 2.43 of the runner it was built
+  on. CI builds Linux on Ubuntu 22.04 and fails a build that asks for more.
+
 ## [9.1.1] - 2026-12-13
 
 ### Added
